@@ -1,6 +1,7 @@
-import { PropertyInputs } from "../types";
+import { PropertyInputs, FutureExpense, FutureIncome, SavedAppDefaults } from "../types";
 
 export const DECIDED_PROPERTY_ADDRESS = "419 Old Yarragon-Leongatha Road, Yarragon South, VIC";
+export const CUSTOM_DEFAULTS_STORAGE_KEY = "forever_home_custom_defaults_v1";
 
 // Stated Financial Position as of July 6, 2026
 export const ACCOUNT_BALANCES = {
@@ -8,6 +9,48 @@ export const ACCOUNT_BALANCES = {
   paulansLoan: 377965.85,
   fernOffset: 220000.00,
   paulansOffset: 377965.85,
+};
+
+export const FACTORY_FUTURE_EXPENSES: FutureExpense[] = [
+  {
+    id: "exp-1",
+    name: "Meryl GF",
+    amount: 300000,
+    timingYears: 0.5,
+    source: "offset_fh",
+  },
+  {
+    id: "exp-2",
+    name: "Ute and Buggy",
+    amount: 100000,
+    timingYears: 1.0,
+    source: "offset_fh",
+  },
+];
+
+export const FACTORY_FUTURE_INCOMES: FutureIncome[] = [
+  {
+    id: "inc-1",
+    name: "Teaching",
+    annualAmount: 40000,
+    timingStartYears: 1.0,
+    timingEndYears: null,
+  },
+  {
+    id: "inc-2",
+    name: "Agistment",
+    annualAmount: 5000,
+    timingStartYears: 1.0,
+    timingEndYears: null,
+  },
+];
+
+export const FACTORY_NEW_BUILD_DEFAULTS = {
+  spend: 1200000,
+  timing: 2.5,
+  buffer: 200000,
+  drawChoicePct: 100,
+  postWeeklySavingsOverride: null as number | null,
 };
 
 export const DEFAULT_INPUTS: PropertyInputs = {
@@ -118,6 +161,31 @@ export const adjustInputs = (newInputs: PropertyInputs): PropertyInputs => {
   };
 };
 
+export const loadSavedDefaults = (): SavedAppDefaults | null => {
+  try {
+    const raw = localStorage.getItem(CUSTOM_DEFAULTS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || !parsed.inputs) return null;
+    return {
+      inputs: adjustInputs({ ...DEFAULT_INPUTS, ...parsed.inputs }),
+      futureExpenses: Array.isArray(parsed.futureExpenses) ? parsed.futureExpenses : FACTORY_FUTURE_EXPENSES,
+      futureIncomes: Array.isArray(parsed.futureIncomes) ? parsed.futureIncomes : FACTORY_FUTURE_INCOMES,
+      newBuildSpend: typeof parsed.newBuildSpend === "number" ? parsed.newBuildSpend : FACTORY_NEW_BUILD_DEFAULTS.spend,
+      newBuildTiming: typeof parsed.newBuildTiming === "number" ? parsed.newBuildTiming : FACTORY_NEW_BUILD_DEFAULTS.timing,
+      newBuildBuffer: typeof parsed.newBuildBuffer === "number" ? parsed.newBuildBuffer : FACTORY_NEW_BUILD_DEFAULTS.buffer,
+      newBuildDrawChoicePct: typeof parsed.newBuildDrawChoicePct === "number" ? parsed.newBuildDrawChoicePct : FACTORY_NEW_BUILD_DEFAULTS.drawChoicePct,
+      newBuildPostWeeklySavingsOverride:
+        parsed.newBuildPostWeeklySavingsOverride === null || typeof parsed.newBuildPostWeeklySavingsOverride === "number"
+          ? parsed.newBuildPostWeeklySavingsOverride
+          : FACTORY_NEW_BUILD_DEFAULTS.postWeeklySavingsOverride,
+      savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+};
+
 export const TIMELINE_KEYS: (keyof PropertyInputs)[] = [
   "merylStartDelay",
   "merylPrepDays",
@@ -135,3 +203,4 @@ export const TIMELINE_KEYS: (keyof PropertyInputs)[] = [
   "merylRentStartOffset",
   "gfiStartOffset"
 ];
+

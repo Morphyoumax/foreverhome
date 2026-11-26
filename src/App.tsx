@@ -9,10 +9,16 @@ import {
   SimulationDataPoint,
   FutureExpense,
   FutureIncome,
+  SavedAppDefaults,
 } from "./types";
 import {
   ACCOUNT_BALANCES,
   DEFAULT_INPUTS,
+  FACTORY_FUTURE_EXPENSES,
+  FACTORY_FUTURE_INCOMES,
+  FACTORY_NEW_BUILD_DEFAULTS,
+  CUSTOM_DEFAULTS_STORAGE_KEY,
+  loadSavedDefaults,
   adjustInputs,
   TIMELINE_KEYS,
   DECIDED_PROPERTY_ADDRESS,
@@ -252,8 +258,12 @@ const Icons = {
 // Stated Financial Position as of July 6, 2026
 
 export default function App() {
+  const initialSavedDefaults = useMemo(() => loadSavedDefaults(), []);
+  const [hasCustomDefaults, setHasCustomDefaults] = useState<boolean>(() => !!initialSavedDefaults);
+  const [defaultsSavedFlash, setDefaultsSavedFlash] = useState<boolean>(false);
+
   const [inputs, setInputs] = useState<PropertyInputs>(() =>
-    adjustInputs(DEFAULT_INPUTS)
+    adjustInputs(initialSavedDefaults?.inputs ?? DEFAULT_INPUTS)
   );
 
   const [financialScenarios, setFinancialScenarios] = useState<PropertyScenario[]>(() => {
@@ -309,22 +319,7 @@ export default function App() {
     } catch (e) {
       console.warn("Storage exception handled cleanly.", e);
     }
-    return [
-      {
-        id: "exp-1",
-        name: "Meryl GF",
-        amount: 300000,
-        timingYears: 0.5,
-        source: "offset_fh",
-      },
-      {
-        id: "exp-2",
-        name: "Ute and Buggy",
-        amount: 100000,
-        timingYears: 1.0,
-        source: "offset_fh",
-      },
-    ];
+    return initialSavedDefaults?.futureExpenses ?? FACTORY_FUTURE_EXPENSES;
   });
 
   const [futureIncomes, setFutureIncomes] = useState<FutureIncome[]>(() => {
@@ -334,22 +329,7 @@ export default function App() {
     } catch (e) {
       console.warn("Storage exception handled cleanly.", e);
     }
-    return [
-      {
-        id: "inc-1",
-        name: "Teaching",
-        annualAmount: 40000,
-        timingStartYears: 1.0,
-        timingEndYears: null,
-      },
-      {
-        id: "inc-2",
-        name: "Agistment",
-        annualAmount: 5000,
-        timingStartYears: 1.0,
-        timingEndYears: null,
-      },
-    ];
+    return initialSavedDefaults?.futureIncomes ?? FACTORY_FUTURE_INCOMES;
   });
 
   useEffect(() => {
@@ -376,7 +356,7 @@ export default function App() {
     } catch (e) {
       console.warn("Storage exception handled cleanly.", e);
     }
-    return 1200000;
+    return initialSavedDefaults?.newBuildSpend ?? FACTORY_NEW_BUILD_DEFAULTS.spend;
   });
   const [newBuildTiming, setNewBuildTiming] = useState<number>(() => {
     try {
@@ -385,7 +365,7 @@ export default function App() {
     } catch (e) {
       console.warn("Storage exception handled cleanly.", e);
     }
-    return 2.5;
+    return initialSavedDefaults?.newBuildTiming ?? FACTORY_NEW_BUILD_DEFAULTS.timing;
   });
   const [newBuildBuffer, setNewBuildBuffer] = useState<number>(() => {
     try {
@@ -394,7 +374,7 @@ export default function App() {
     } catch (e) {
       console.warn("Storage exception handled cleanly.", e);
     }
-    return 200000;
+    return initialSavedDefaults?.newBuildBuffer ?? FACTORY_NEW_BUILD_DEFAULTS.buffer;
   });
   const [newBuildDrawChoicePct, setNewBuildDrawChoicePct] = useState<number>(() => {
     try {
@@ -403,7 +383,7 @@ export default function App() {
     } catch (e) {
       console.warn("Storage exception handled cleanly.", e);
     }
-    return 100;
+    return initialSavedDefaults?.newBuildDrawChoicePct ?? FACTORY_NEW_BUILD_DEFAULTS.drawChoicePct;
   });
 
   const [newBuildPostWeeklySavingsOverride, setNewBuildPostWeeklySavingsOverride] = useState<number | null>(() => {
@@ -413,7 +393,7 @@ export default function App() {
     } catch (e) {
       console.warn("Storage exception handled cleanly.", e);
     }
-    return null;
+    return initialSavedDefaults?.newBuildPostWeeklySavingsOverride ?? FACTORY_NEW_BUILD_DEFAULTS.postWeeklySavingsOverride;
   });
 
   useEffect(() => {
@@ -713,6 +693,68 @@ export default function App() {
 
   const handleDeleteFinancialScenario = (name: string) => {
     setFinancialScenarios((prev) => prev.filter((s) => s.name !== name));
+  };
+
+  const handleSaveCurrentAsDefaults = () => {
+    const payload: SavedAppDefaults = {
+      inputs: adjustInputs(inputs),
+      futureExpenses,
+      futureIncomes,
+      newBuildSpend,
+      newBuildTiming,
+      newBuildBuffer,
+      newBuildDrawChoicePct,
+      newBuildPostWeeklySavingsOverride,
+      savedAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(CUSTOM_DEFAULTS_STORAGE_KEY, JSON.stringify(payload));
+      setHasCustomDefaults(true);
+      setDefaultsSavedFlash(true);
+      window.setTimeout(() => setDefaultsSavedFlash(false), 2500);
+    } catch (e) {
+      console.warn("Storage exception handled cleanly.", e);
+    }
+  };
+
+  const handleResetToDefaults = () => {
+    const saved = loadSavedDefaults();
+    if (saved) {
+      setInputs(adjustInputs(saved.inputs));
+      setFutureExpenses(saved.futureExpenses);
+      setFutureIncomes(saved.futureIncomes);
+      setNewBuildSpend(saved.newBuildSpend);
+      setNewBuildTiming(saved.newBuildTiming);
+      setNewBuildBuffer(saved.newBuildBuffer);
+      setNewBuildDrawChoicePct(saved.newBuildDrawChoicePct);
+      setNewBuildPostWeeklySavingsOverride(saved.newBuildPostWeeklySavingsOverride);
+    } else {
+      setInputs(adjustInputs(DEFAULT_INPUTS));
+      setFutureExpenses(FACTORY_FUTURE_EXPENSES);
+      setFutureIncomes(FACTORY_FUTURE_INCOMES);
+      setNewBuildSpend(FACTORY_NEW_BUILD_DEFAULTS.spend);
+      setNewBuildTiming(FACTORY_NEW_BUILD_DEFAULTS.timing);
+      setNewBuildBuffer(FACTORY_NEW_BUILD_DEFAULTS.buffer);
+      setNewBuildDrawChoicePct(FACTORY_NEW_BUILD_DEFAULTS.drawChoicePct);
+      setNewBuildPostWeeklySavingsOverride(FACTORY_NEW_BUILD_DEFAULTS.postWeeklySavingsOverride);
+    }
+  };
+
+  const handleRestoreFactoryDefaults = () => {
+    try {
+      localStorage.removeItem(CUSTOM_DEFAULTS_STORAGE_KEY);
+    } catch (e) {
+      console.warn("Storage exception handled cleanly.", e);
+    }
+    setHasCustomDefaults(false);
+    setInputs(adjustInputs(DEFAULT_INPUTS));
+    setFutureExpenses(FACTORY_FUTURE_EXPENSES);
+    setFutureIncomes(FACTORY_FUTURE_INCOMES);
+    setNewBuildSpend(FACTORY_NEW_BUILD_DEFAULTS.spend);
+    setNewBuildTiming(FACTORY_NEW_BUILD_DEFAULTS.timing);
+    setNewBuildBuffer(FACTORY_NEW_BUILD_DEFAULTS.buffer);
+    setNewBuildDrawChoicePct(FACTORY_NEW_BUILD_DEFAULTS.drawChoicePct);
+    setNewBuildPostWeeklySavingsOverride(FACTORY_NEW_BUILD_DEFAULTS.postWeeklySavingsOverride);
   };
 
   const handleExportCsv = () => {
@@ -1104,13 +1146,43 @@ export default function App() {
             </p>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+            <div className="flex items-center gap-1.5 no-print">
+              <button
+                onClick={handleSaveCurrentAsDefaults}
+                className={`px-3 py-1.5 rounded-lg text-xs font-serif font-semibold transition shadow-xs border cursor-pointer flex items-center gap-1.5 ${
+                  defaultsSavedFlash
+                    ? "bg-emerald-700 text-white border-emerald-700"
+                    : "bg-blue-900 hover:bg-blue-950 text-white border-blue-900"
+                }`}
+                title="Save all current inputs, timeline dates, future expenses/incomes, and new build parameters as your startup defaults"
+              >
+                {defaultsSavedFlash ? "✓ Saved as Defaults" : "Save Current as Defaults"}
+              </button>
+              <button
+                onClick={handleResetToDefaults}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-serif font-semibold bg-white hover:bg-stone-100 text-stone-700 border border-stone-300 transition cursor-pointer"
+                title={hasCustomDefaults ? "Reset all values back to your saved custom defaults" : "Reset all values back to original factory defaults"}
+              >
+                Reset
+              </button>
+              {hasCustomDefaults && (
+                <button
+                  onClick={handleRestoreFactoryDefaults}
+                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-sans font-medium bg-stone-50 hover:bg-rose-50 text-stone-500 hover:text-rose-700 border border-stone-200 hover:border-rose-200 transition cursor-pointer"
+                  title="Clear custom defaults and restore original factory baseline values"
+                >
+                  Factory Reset
+                </button>
+              )}
+            </div>
+
             <div className="text-right border-r pr-4 border-stone-200 hidden sm:block">
               <span className="text-[10px] text-stone-400 font-semibold uppercase tracking-wider block">
                 Combined Family Income
               </span>
               <span className="text-sm font-bold font-serif text-blue-900">
-                $5,303.35{" "}
+                ${WeeklyNetSalary.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{" "}
                 <span className="text-xs font-sans text-stone-500">
                   Net / wk
                 </span>
@@ -2014,7 +2086,7 @@ export default function App() {
                       <div className="space-y-2 text-stone-700">
                         <div className="flex justify-between items-center text-[11px] pb-1 border-b border-stone-105 italic font-serif">
                           <span>Gross net Family salary:</span>
-                          <span className="font-mono font-bold text-emerald-700">+$5,303.35/wk</span>
+                          <span className="font-mono font-bold text-emerald-700">+${WeeklyNetSalary.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/wk</span>
                         </div>
                         <div className="flex justify-between items-center text-[11px] pb-1 border-b border-stone-100 font-serif">
                           <div>

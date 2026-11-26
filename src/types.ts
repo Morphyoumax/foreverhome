@@ -96,3 +96,16 @@ export interface FutureIncome {
   timingStartYears: number; // start timing (steps of 1/12)
   timingEndYears: number | null; // null means indefinite
 }
+
+export interface SavedAppDefaults {
+  inputs: PropertyInputs;
+  futureExpenses: FutureExpense[];
+  futureIncomes: FutureIncome[];
+  newBuildSpend: number;
+  newBuildTiming: number;
+  newBuildBuffer: number;
+  newBuildDrawChoicePct: number;
+  newBuildPostWeeklySavingsOverride: number | null;
+  savedAt: string;
+}
+
